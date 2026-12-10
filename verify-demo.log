@@ -1,0 +1,23 @@
+▲ Next.js 16.5.1 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://192.168.137.1:3000
+✓ Ready in 3.7s
+✓ Running next.config.ts took 230ms
+- Cache Components enabled
+- Partial Prefetching enabled
+
+ GET / 200 in 4.7s (next.js: 1306ms, application-code: 3.4s)
+ GET / 200 in 1460ms (next.js: 18ms, application-code: 1441ms)
+[email:demo] to=demo-1796914008394@example.com subject="Welcome to the Vhiks Circle"
+ POST /api/newsletter 200 in 1119ms (next.js: 758ms, application-code: 361ms)
+[email:demo] to=demo-order@example.com subject="Order VK-E6UK9U received · Vhiks Luxe"
+ POST /api/orders 201 in 299ms (next.js: 189ms, application-code: 110ms)
+[31m[auth][error][0m MissingSecret: Please define a `secret`. Read more at https://errors.authjs.dev#missingsecret
+    at assertConfig (C:\Dev\vhikey-scents\.next\dev\server\chunks\ssr\node_modules_@auth_core_0zba5tqwnt38l._.js:3855:16)
+    at Auth (C:\Dev\vhikey-scents\.next\dev\server\chunks\ssr\node_modules_@auth_core_0zba5tqwnt38l._.js:308:202)
+    at runNextTicks (node:internal/process/task_queues:65:5)
+    at listOnTimeout (node:internal/timers:567:9)
+    at process.processTimers (node:internal/timers:541:7)
+ GET /profile 200 in 1445ms (next.js: 791ms, application-code: 654ms)
+ GET /shop 200 in 650ms (next.js: 65ms, application-code: 585ms)
+[?25h

@@ -1,0 +1,454 @@
+# Vhiks Luxe — Build Plan / Resume State
+
+> Working file. Read this first when resuming the build after a restart.
+
+## Project facts
+
+- **Dir:** `C:\Dev\vhikey-scents` (Windows, PowerShell 5.1, Node 24.16, npm 11.13)
+- **Stack:** Next.js 16.5.1 (App Router, Turbopack) + TypeScript + Tailwind v4 + Framer Motion 15
+- **No git repo yet** (init + first commit when user asks)
+- **No `.env` yet** — all DB/auth/payments fall back to seed/local mode (see "Fallbacks");
+  exception: `.env.local` exists with `AUTH_SECRET` only (gitignored)
+
+## npm gotcha (IMPORTANT)
+
+Plain `npm install` **hangs/times out** in this shell and can fail with `EBUSY` on
+`node_modules`. Working pattern — run detached, then poll:
+
+```powershell
+Start-Process -FilePath "npm.cmd" -ArgumentList "install","pkg","--no-audit","--no-fund","--loglevel=error" `
+  -WorkingDirectory "C:\Dev\vhikey-scents" `
+  -RedirectStandardOutput "C:\Dev\vhikey-scents\install.out.log" `
+  -RedirectStandardError  "C:\Dev\vhikey-scents\install.err.log" -WindowStyle Hidden | Out-Null
+# wait ~30-60s, then: Get-Content install.err.log; Test-Path node_modules\pkg
+```
+
+### Dependencies already installed ✅
+
+`next 16.5.1`, `react 19.3.1`, `framer-motion 15`, `zustand 5`, `lucide-react`,
+`zod 4`, `drizzle-orm 0.45`, `@neondatabase/serverless 1.2`, `bcryptjs 3`,
+`next-auth 5 beta`, `@auth/drizzle-adapter`, dev: `drizzle-kit`, `@types/bcryptjs`.
+
+Not installed (only if needed): `sharp` (icon generation — currently avoided),
+`next-pwa` (we write our own `sw.js`).
+
+---
+
+## Architecture decisions (already made — keep to these)
+
+1. **Design tokens** live in `src/app/globals.css` (`@theme`): `noir #0F0D0C`,
+   `ivory #F7F2EA`, `gold #C9A96A`, `rose #E8D5CC`, `oud #4A2E24`, `burgundy #5A1A2B`.
+   Fonts: `--font-display` = Cormorant Garamond, `--font-sans` = Inter (next/font).
+   Dark mode = `.dark` class on `<html>` (Night collection), boot script in layout head.
+   Utilities: `.label`, `.hairline`, `.glass`, `.grain`, `.mist` (button shimmer),
+   `.shimmer` (skeletons), `.no-scrollbar`, `.safe-b/.safe-t`, `.gold-text`.
+2. **Images:** `ProductImage` (`src/components/product/ProductImage.tsx`) renders a
+   **procedural editorial bottle plate** (SVG: marble/silk/smoke/petals/sand backdrop +
+   glass bottle + gold cap + V label). `product.photo` is optional — set a URL and the
+   real photo replaces the plate automatically. No external image hosts (offline-safe).
+3. **State:** zustand + persist — `useCart` (bag, promo, sheet open), `useFavourites`
+   (My Scent List), `useUi` (theme). Keys: `vhiks-bag`, `vhiks-scent-list`,
+   `vhiks-theme`. Helpers: `cartSubtotal`, `cartDiscount`, `PROMOS`
+   (`VHIKS10` 10%, `SCENT5` 5%), `FREE_DELIVERY_THRESHOLD = 60000`.
+4. **Catalog:** `src/lib/catalog.ts` — 30 seeded products (26 perfumes + discovery set +
+   gift set + 2 minis). Fields per `src/lib/types.ts` (`Product`, `Order`, etc.).
+   Brands (lines): `Vhiks Luxe` (Signature), `Vhiks Reserve`, `Vhiks Petite`,
+   plus `Discovery` sets. Budget cap constant `BUDGET_CAP = 30000` ("Under ₦30,000").
+5. **Naming (client-facing, mandatory):** "Add to Bag", "My Scent List",
+   "Find Your Signature Scent", "Vhiks Circle". Tagline: *Leave a lasting impression.*
+   (hero + splash + meta description + footer).
+6. **Copy voice:** short, evocative, warm/confident/sensual, never cheesy. No lorem ipsum.
+
+---
+
+## DONE so far (Stage 1 complete ✅)
+
+- [x] create-next-app scaffold; deps installed (list above)
+- [x] `src/lib/format.ts` — `money()` (₦), `formatDate`, `deliveryEstimate`
+- [x] `src/lib/types.ts` — Product/Order/Cart types (+ `photo?` field, + `night` occasion)
+- [x] `src/lib/catalog.ts` — 30 products with stories, notes, sizes, prices, reviews,
+      layering, accent/backdrop/bottle art hints
+- [x] `src/lib/store.ts` — cart, favourites, theme stores
+- [x] `src/app/globals.css` — full design system + reduced-motion guard
+- [x] `src/app/layout.tsx` — fonts, metadata (tagline in title+description+OG),
+      viewport/themeColor, LocalBusiness JSON-LD, shell mounted
+      (`TabBar`, `CartSheet`, `InstallBanner`, `SWRegister`, `ThemeBoot`, `SplashVeil`)
+- [x] `src/components/product/ProductImage.tsx`
+- [x] `src/components/shell/TabBar.tsx` (5 tabs, glass bar, bag badge, hides on
+      /checkout and /admin)
+- [x] `src/components/shell/ThemeBoot.tsx`, `SWRegister.tsx`
+- [x] `src/app/manifest.ts` — name/tagline/theme, icons 192/512 + maskable + svg,
+      shortcuts Shop / Scent List / Track
+- [x] `public/sw.js` — custom SW: precache shell, SWR navigations → `/offline`
+      fallback, cache-first statics/images (trimmed), network-first `/api/*`,
+      `SKIP_WAITING` + `SYNC` messages
+- [x] `src/app/offline/page.tsx` — branded offline page + `RetryButton`
+- [x] `src/components/shell/InstallBanner.tsx` — `beforeinstallprompt`, iOS
+      Share→Add-to-Home-Screen path, 30-day dismiss persist
+- [x] Icons — `public/icons/icon.svg` + PNGs generated by
+      `node scripts/make-icons.mjs` (pure-Node zlib encoder, no sharp):
+      `icon-192.png`, `icon-512.png`, `maskable-512.png`, `apple-touch-icon.png`
+- [x] Removed template `public/*.svg` (favicon.ico kept)
+- [x] `src/components/shell/SplashVeil.tsx` — route-change veil (gold hairline + wordmark)
+- [x] `src/components/cart/CartSheet.tsx` — full spring sheet (qty, remove, promo,
+      ₦60k free-delivery progress, totals) — was missing, build blocker; Stage 4 item done
+- [x] `src/app/page.tsx` — replaced template: `Hero` (parallax bottle, tagline,
+      mist CTA) + house lines + featured grid + quiz CTA
+- [x] `npm run lint` ✅ + `npm run build` ✅ (verified: `/`, `/offline`,
+      `/manifest.webmanifest`, `/sw.js`, icons all 200)
+
+---
+
+## REMAINING WORK (in build order)
+
+### Stage 1 — finish app shell + PWA ✅ COMPLETE
+- [x] everything (see DONE list above)
+- Icon regeneration after design tweaks: `node scripts/make-icons.mjs`
+
+### Stage 2 — Home feed + Shop ✅ COMPLETE
+- [x] `src/components/product/ProductCard.tsx` — shared-element `layoutId`
+      (`plate-${slug}`), price from, tags, heart (sibling of link, aria-pressed),
+      low-stock / sold-out badges, rating
+- [x] `src/lib/search.ts` — pure filter+sort helpers: `filterProducts`,
+      `sortProducts`, `applyShop`, `lowestPrice`, `isLowStock`, facet extractors,
+      `countActiveFilters`, label maps (gender/family/occasion/intensity)
+- [x] `src/components/home/Carousel.tsx` — horizontal snap rows, whileInView fade-up
+      (EditorialStrip idea lives inline on home as "Three ways to wear Vhiks")
+- [x] Home sections: Bestsellers, New Arrivals, For Him/Her, Unisex, Oud and
+      Arabian, Fresh and Citrus, Sweet and Gourmand, Gift Sets, Budget Picks
+- [x] `src/app/shop/page.tsx` + `ShopShell`/`ShopView`/`FilterSheet`/`Skeleton`:
+      sticky glass controls (search debounced 250ms, sort, Filters button+badge),
+      removable active-filter chips, full filter sheet (For, family, occasion,
+      longevity, projection, size, line, notes, price min/max, in-stock),
+      grid 2/3/4 cols, infinite scroll (IntersectionObserver +12), shimmer
+      skeletons, empty state. **URL remount pattern:** `ShopShell` keys `ShopView`
+      by `sp.toString()` so `?line= &gender= &family= &collection= &maxPrice=` etc.
+      seed state (avoids `set-state-in-effect` lint rule)
+- [x] `/discovery` (editorial + discovery grid) and `/gift-finder`
+      (budget bands + moment chips → shop query links)
+- [x] `npm run lint` ✅ + `npm run build` ✅ (/, /shop, /discovery, /gift-finder
+      prerender; smoke-tested via `next start`)
+
+### Stage 3 — Product detail, My Scent List, quiz ✅ COMPLETE
+- [x] `src/app/product/[slug]/page.tsx` — `generateStaticParams` (all 30),
+      `generateMetadata`, Product JSON-LD (offers/aggregateRating), canonical + OG
+- [x] `src/components/product/ProductView.tsx` — breadcrumb, gallery column,
+      story quote, size selector, desktop CTAs (Add to Bag / WhatsApp / heart /
+      share+toast), guarantees row, pyramid, meters, description+tags,
+      Pairs well with + More like this carousels, reviews (verified badges,
+      photos), mobile sticky action bar above TabBar
+- [x] `Gallery` (zoom overlay, shared `layoutId`), `ScentPyramid` (animated
+      tiers), `PerformanceMeters` (segment bars + season/occasion chips),
+      `SizeSelector` (price/stock per size, low-stock copy)
+- [x] `src/lib/site.ts` — SITE constants, `waLink()`, `orderWaMessage()`
+- [x] `src/app/scent-list/page.tsx` + `ScentListView` — hydration-gated via
+      `useSyncExternalStore` (SSR-safe with zustand persist), move-all-to-bag,
+      empty state, offline note
+- [x] `src/app/quiz/page.tsx` + `QuizView` + `src/lib/quiz.ts` — 4 steps
+      (mood → occasion → notes ≤3 → budget), progress bar, animated steps,
+      `recommend()` scoring with reasons, backfill so quiz never dead-ends
+- [x] `npm run lint` ✅ + `npm run build` ✅ (42 static paths; smoke-tested
+      /product/noir-oud: JSON-LD + ATC + wa.me link present)
+
+### Stage 4 — Cart, checkout, orders ✅ COMPLETE
+- [x] `src/components/cart/CartSheet.tsx` — spring bottom sheet, qty steppers, remove,
+      promo input (PROMOS), free-delivery progress bar (₦60k), subtotal/discount/total
+      (done in Stage 1 — layout needed it)
+- [x] `src/lib/promos.ts` — PROMOS + FREE_DELIVERY_THRESHOLD extracted (shared client/server);
+      `store.ts` re-exports for compatibility
+- [x] `src/lib/checkout.ts` — DELIVERY_METHODS (lagos ₦3k / nationwide ₦4.5k / pickup free,
+      free over ₦60k), `deliveryFee()`, BANK_DETAILS, zod `orderInputSchema` with
+      superRefine (address required unless pickup; pay-on-delivery Lagos-only)
+- [x] `src/lib/orders.ts` — file-backed repo (`.data/orders.json`, gitignored) + in-memory
+      stock ledger seeded from catalog; `createOrder()` validates against catalog, **rejects
+      oversells** (atomic reserve-in-tick), recomputes money server-side (never trusts client),
+      unique `VK-XXXXXX` reference (no ambiguous chars); `confirmPayment`/`advanceOrder`,
+      `saveStockAlert`, `saveSubscriber`. globalThis-cached for HMR
+- [x] `src/lib/email.ts` — Brevo SMTP API via fetch; **all templates degrade to logged
+      no-op without BREVO_API_KEY**: orderConfirmation (branded HTML + text, items table,
+      transfer instructions), passwordReset, newsletterWelcome, stockAlert, orderStatus
+- [x] `src/app/checkout/page.tsx` + `CheckoutView` — 4-step stepper (Details → Delivery →
+      Payment → Review) with progress bar + AnimatePresence; per-field validation, method
+      cards (fee/free-over-60k), payment cards (card/bank via Paystack inline script,
+      bank transfer w/ details panel, pay-on-delivery Lagos-only), review summary,
+      `Place order · ₦total` → POST /api/orders → paystack popup (or demo verify) →
+      confirmation step: copyable reference, receipt, email note, WhatsApp message,
+      View & track order, Vhiks Circle signup (POST /api/newsletter). Empty-bag guard,
+      hydration-safe via useSyncExternalStore, saves refs to `vhiks-orders` localStorage
+- [x] `src/app/api/orders/route.ts` — POST zod-validated → 201 {order} / 409 oversell /
+      400 validation; fires confirmation email
+- [x] `src/app/api/orders/[reference]/route.ts` — GET lookup, 404 if unknown
+- [x] `src/app/api/paystack/initialize|verify|webhook/route.ts` — all three use
+      PAYSTACK_SECRET_KEY when present, **demo mode otherwise** (initialize → {demo:true},
+      verify → confirms directly, webhook → HMAC-SHA512 signature check when secret set)
+- [x] `src/app/api/stock-alert/route.ts` + `src/app/api/newsletter/route.ts` — zod-validated,
+      persist to `.data/`, fire Brevo email (demo-logged without key)
+- [x] `src/components/order/OrderView.tsx` + `src/app/order/[reference]/page.tsx` —
+      `export const instant = false` (blocking route: reference is runtime data), 4-step
+      status timeline (confirmed → packed → out → delivered) with per-status copy,
+      pending-transfer panel, delivery block, items/totals, WhatsApp CTA, copy reference
+- [x] `src/app/track/page.tsx` + `TrackView` — reference input (VK-XXXXXX validation),
+      recent-orders list read from localStorage via useSyncExternalStore (no setState-in-effect),
+      empty state
+- [x] `src/components/product/NotifyMe.tsx` — "notify me when back in stock" email form
+      under SizeSelector when selected size sold out; wired into ProductView (desktop +
+      mobile sticky bar stock text fixed)
+- [x] `npm run lint` ✅ + `npm run build` ✅ (51 routes; smoke-tested live: order create
+      201 w/ correct server-side math, GET, verify → confirmed, initialize demo, webhook 200,
+      stock-alert/newsletter 200, invalid body 400, unknown ref 404, /checkout /track
+      /order/VK-… all 200, `.data/*.json` persisted)
+
+### Stage 5 — Admin, auth, DB, docs ✅ COMPLETE
+- [x] `src/lib/db/schema.ts` — drizzle: `users`, `accounts`, `sessions`,
+      `orders`, `order_items`, `products` (or read-seed + `product_overrides`),
+      `reviews`, `promos`, `customers`, `addresses`, `notifications` (+ pgEnums)
+- [x] `src/lib/db/index.ts` — Neon **pooled** driver (`@neondatabase/serverless` neon()),
+      export `null` when `DATABASE_URL` missing → repositories fall back to
+      seed JSON + in-memory/localStorage orders (demo mode)
+- [x] `drizzle.config.ts` + `npm run db:push` / `db:migrate` / `db:studio` /
+      `auth:secret` scripts
+- [x] Auth.js v5 (`src/auth.ts`, `src/app/api/auth/[...nextauth]/route.ts`):
+      credentials (bcryptjs hash) + conditional Google, Drizzle adapter, JWT session,
+      roles `admin|customer`, `requireAdmin()`. Seed admin:
+      `admin@vhiksluxe.com` / `Vhiks!2026`. Notes: `trustHost: true`;
+      JWT augmentation targets `declare module "@auth/core/jwt"` (not
+      `next-auth/jwt`); accounts table uses Auth.js snake_case columns;
+      `src/lib/auth-users.ts` for credential users
+- [x] Protect `/admin` — `src/proxy.ts` (Next 16 renamed `middleware.ts` →
+      `proxy.ts`; Proxy runs on Node.js, default export + `config = { matcher }`,
+      no `runtime` key) **and** every server action (`admin/actions.ts` all call
+      `requireAdmin()` + revalidatePath) / admin layout gate (`instant = false`)
+- [x] `src/app/admin/*` — layout (login gate + sidebar), dashboard analytics,
+      orders (+OrderActions), products (+ProductToggles), inventory (+StockRow),
+      promos (+PromoForm/PromoRowActions), customers, reviews moderation
+      (searchParams filter), delivery (+ZoneEditor) — read models in
+      `src/lib/admin-data.ts`, mutations in `src/app/admin/actions.ts`.
+      Featured collections / abandoned bags: deferred (noted, low priority)
+- [x] R2 uploads: `src/app/api/uploads/route.ts` admin-gated presigned PUT
+      (SigV4, type+size validation) — 401 unauth / 501 without `R2_*` env
+- [x] Content pages: `/about`, `/authenticity`, `/delivery` (imports
+      `FREE_DELIVERY_THRESHOLD` from `@/lib/promos`), `/faq`, `/reviews`
+      (`instant = false`), `/contact`, `/journal` + `/journal/[slug]`
+      (3 articles via `src/lib/journal.ts`, generateStaticParams)
+- [x] `src/app/sitemap.ts` (47 URLs) + `robots.ts` — no `export const dynamic`
+      (cacheComponents conflict); `instant = false` used where needed instead
+- [x] Web push: `src/app/api/push/subscribe/route.ts` (POST/DELETE,
+      501 without VAPID keys, `.data/push-subs.json`)
+- [x] README.md — env table, Neon/Auth.js/Paystack/Brevo/R2/push setup,
+      deploy, iOS/Android PWA install steps, testing checklist
+- [x] Accessibility pass — skip-to-content in root layout, gold-deep darkened
+      to `#806233` (5.08:1 on ivory, WCAG AA), focus-visible gold outline,
+      img alt/aria-labels verified; `npm run lint` ✅ + `npm run build` ✅
+      (75 routes). Lighthouse + real-phone checklist left in README for
+      deployed URL
+
+### Post-Stage-5 fixes & polish (2026-12-10)
+- [x] **Blank product plates on home fixed** — removed `layoutId` from
+      `ProductCard` + `Gallery`. Root cause: the same product mounts in up to
+      5 home carousels at once, and framer-motion breaks with duplicate
+      layoutIds (documented: animation breaks, "others are left empty").
+      Card→PDP shared-element morph dropped (can't work across App Router
+      unmounts anyway; revisit with View Transitions API if wanted)
+- [x] **TabBar opaque** — pill switched from `.glass` (72% translucent) to
+      solid `bg-ivory dark:bg-noir`; content no longer bleeds through.
+      Still `fixed bottom-0` with safe-area padding
+- [x] **Real photography** — 28 Pexels free-license photos in
+      `public/products/` wired to all 30 products via `photo` (minis reuse
+      parent), 3 journal covers (`public/journal/`, `cover` field + list and
+      article rendering), `/about` + `/authenticity` editorials
+      (`public/img/`). `ProductImage` now passes `sizes` + `priority`
+      (Hero/Gallery eager, cards lazy). SVG plate remains fallback.
+      Credit + swap instructions in README "Images" section
+- [x] `npm run lint` ✅ + `npm run build` ✅ (75 routes) after each fix;
+      smoke-tested via `next start` (photo refs on /, covers on /journal,
+      editorials on /about + /authenticity, image files 200)
+- [x] **Instant-navigation insight fixed** ("Next.js encountered URL data
+      outside of Suspense" on /product/[slug]) — `params` read moved behind
+      `<Suspense>` with layout-matching skeletons in `product/[slug]` +
+      `journal/[slug]` pages (docs: `instant-shell-url-data`; admin pages
+      already export `instant = false`). Fresh dev server: zero insights on
+      /product/citrus-sunrise + /journal/*; build now shows both routes as
+      Partial Prerender (◐)
+- [x] **Hydration mismatches fixed** (old glass TabBar, pre-photo
+      `<div>`-vs-`<img>`) — root cause was a **stale service worker**:
+      `SWRegister` registered `/sw.js` even in dev, and the SW serves
+      `/_next/static` cache-first, so the browser kept running old bundles
+      across restarts. `SWRegister` now unregisters the worker + clears
+      `vhiks-*` caches in development and registers only in production
+- [x] **`scroll-behavior` dev warning silenced** — `data-scroll-behavior=
+      "smooth"` added to `<html>` (intentional smooth scroll kept)
+- [x] **/profile page created** — TabBar's Profile tab linked to a route that
+      never existed (404). New guest-hub page: saved/bag/order counts, recent
+      orders (localStorage, via `useSyncExternalStore` with server snapshot),
+      quick links (track, scent list, quiz, delivery, FAQ, contact). 76
+      routes. Stale `/explore` `/book` `/board` 404s were ghost links from
+      SW-cached old HTML — nothing in `src/` references them; gone after the
+      SW cleanup above
+- [x] TabBar confirmed `fixed inset-x-0 bottom-0 z-40` with opaque pill —
+      the "not fixed to bottom" report was the old SW-cached build rendering;
+      hard-refresh clears it. lint ✅ build ✅ (76 routes) + `next start`
+      smoke test (PDP/journal/profile 200, streamed content present)
+- [x] **Neon + Paystack test keys wired** — `.env.local` now carries
+      `DATABASE_URL` (Neon pooler), `PAYSTACK_SECRET_KEY`,
+      `NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY` (note: the public key env var is
+      `NEXT_PUBLIC_*`, not `PAYSTACK_PUBLIC_KEY`). Schema pushed with
+      `drizzle-kit push` → 10 tables (users, accounts, sessions, orders,
+      products, promos, reviews, customers, addresses, notifications);
+      runtime driver verified via neon HTTP (tables listed, 0 users).
+      Currently only Auth.js reads the DB (DrizzleAdapter when `db` set);
+      orders/newsletter/admin data still fall back to `.data/*.json` +
+      static files until their repositories are migrated
+- [x] **Admin login redirect loop fixed** (pre-existing) — signed-out
+      GET `/admin/login` looped forever because the gated `admin/layout`
+      also wrapped the login page (`requireAdmin` → redirect → same URL).
+      Fixed with a route group: gated pages/`AdminNav`/`actions.ts` moved
+      under `src/app/admin/(gated)/`, new minimal `admin/layout.tsx` keeps
+      the title template + noindex for login. Verified: signed-out
+      `/admin/login` 200, `/admin` 307 → login, credentials login →
+      `/admin` + `/admin/orders` 200. lint ✅ build ✅
+- [x] **Rebrand: "Vhikey Scents" → "Vhiks Luxe"** (full sweep, 51 files) —
+      display copy, page metadata/OG, manifest (`name`/`short_name`),
+      emails, catalog brands (Vhiks Luxe / Vhiks Reserve / Vhiks Petite),
+      "Vhiks Circle", promo `VHIKS10`, bottle watermark "VHIKS LUXE",
+      package name `vhiks-luxe`, domain `vhiksluxe.com`
+      (hello@/admin@vhiksluxe.com), localStorage keys (`vhiks-bag`,
+      `vhiks-scent-list`, `vhiks-theme`, `vhiks-orders`, …), SW cache
+      prefix `vhiks-*`, demo password `Vhiks!2026`. Neon admin row
+      re-seeded: `admin@vhiksluxe.com` / `Vhiks!2026` (old email row
+      deleted). Verified: zero `Vhikey`/`vhikey` left in source, manifest
+      + home render new name, login → /admin 200. Old browser localStorage
+      (`vhikey-*`) orphans on next load — acceptable, no real users.
+      Directory stays `C:\Dev\vhikey-scents`. lint ✅ build ✅
+- [x] **Paystack "stuck after payment" fixed** — root cause: the inline.js
+      actually served by `js.paystack.co` has **no `onSuccess`/`onCancel`**
+      hooks (0 occurrences); success invokes `defaults.callback`, close
+      invokes `defaults.onClose`. We passed `onSuccess`/`onCancel`, which
+      were silently ignored → after payment no verify request was ever sent
+      (confirmed: zero `POST /api/paystack/verify` in server log) and
+      `busy` stayed true forever ("Opening Paystack…" spinner).
+      Fix in `CheckoutView.openPaystack`: pass `callback` + `onClose`
+      (keeping `onSuccess`/`onCancel` aliases for other lib versions),
+      guarded single-shot `settled` flag, verify retry loop (4 × 1.5 s for
+      409 propagation lag), `setBusy(false)` + reference-quoted error on
+      every failure path, client fetch `AbortSignal.timeout(20s)`; verify
+      route's Paystack fetch now `AbortSignal.timeout(15s)` → 502 instead
+      of hanging. Also: confirmation-of-receipt email subject "confirmed"
+      → "received" (status emails still use status labels). Verified by
+      direct verify call: user's real order `VK-VZMDSE` (₦58,000, was
+      pending) → 200 confirmed. lint ✅ build ✅
+      Note: React hydration warning `target="_blank"` vs `target="_self"`
+      + `data-screenlet-target` in the report is a **browser extension**
+      (the screenshot/device-frame tool) mutating anchors before hydration
+      — React 19 warns only; not app code.
+- [x] **Paystack "Network error" on Place order fixed** — follow-up to the
+      hook fix: `PaystackPop.setup` validates `callback`/`onClose` with
+      `Object.prototype.toString.call(t) === "[object Function]"`, and
+      **async functions report `[object AsyncFunction]`** → Paystack threw
+      `Attribute callback must be a valid function`, which `placeOrder`'s
+      catch reported as "Network error" (orders were actually created 201
+      — 5 duplicate pendings from retries). Fix: pass sync wrappers
+      `callback: () => void confirmPayment()` (same for `onSuccess`);
+      `onClose` was already sync. Also `console.error` added to the
+      `placeOrder` catch for diagnosability. checkout Back button also
+      made functional on step 0 (history-back → `/shop` fallback) instead
+      of disabled-at-30%-opacity. lint ✅ build ✅
+- [x] **Accounts tied to email + post-order signup** — orders were already
+      keyed by email; now that's surfaced through an account:
+      • `getOrdersByEmail()` in `src/lib/orders.ts` (newest first)
+      • `POST /api/register` — zod-validated (name/email/password ≥ 8),
+        bcrypt cost-12 into Neon `users` (role customer); 409 on duplicate,
+        503 without DATABASE_URL. Login path (DB-first `authorize`) picks
+        the new user up automatically
+      • **Checkout success screen**: guests get a "Create your account"
+        card (name/email prefilled from the order, password) → register +
+        auto sign-in → "You're in" state; signed-in users get "Tied to
+        your account" + link. Checkout contact email prefilled from session
+        (`accountEmail` prop; `instant = false` on the page)
+      • **`/profile` is now the account hub** (`instant = false`, server
+        reads session): signed-in view = identity card + sign out +
+        server-side order history (ref/date/status/total → /order/[ref])
+        + saved/bag counts; signed-out view keeps the guest hub and gains
+        an inline **Sign in / Create account** card (mode toggle)
+      • Order confirmation email (html + text) now links to /profile with
+        "create an account with this email" copy
+      Verified: register 201 / duplicate 409 → credentials login →
+      /profile 200 shows email + tied order VK-5RU76N, no guest card;
+      guest /profile shows Welcome-back card; /checkout 200. lint ✅
+      build ✅ (/profile now ƒ dynamic)
+- [x] **Stale session cookie no longer 500s pages** — `/profile` crashed
+      with `JWTSessionError: no matching decryption secret` (browser held a
+      cookie signed with an older AUTH_SECRET; only `.env.local` has the
+      secret, so the cookie predates it). Fix: `safeAuth()` in `src/auth.ts`
+      wraps `auth()` and returns null on decrypt failure (bad cookie ==
+      signed-out; next sign-in overwrites it). Now used by `/profile`,
+      `/checkout` and `requireAdmin()`; `src/proxy.ts` wraps the middleware
+      handler too (stale cookie on `/admin` → redirect to login, never 500).
+      Verified 8/8: garbage cookie → /profile 200 guest, /checkout 200,
+      /admin 307 → login, /admin/login 200; fresh credentials login →
+      /profile 200 signed-in w/ tied order. lint ✅ build ✅
+- [x] **Serverless migration (Vercel-ready)** — `.data/*.json` stores can't
+      run on Vercel's read-only filesystem. All state now lives in Neon when
+      DATABASE_URL is present (file fallback only in demo mode, empty .env):
+      • `orders` table (schema existed from Stage 5; now actually used) —
+        `orders.ts` rewritten async dual-mode; row↔Order mappers
+      • `stock` table (new) — `slug::size` rows, atomic per-row decrement
+        (`WHERE qty >= n`) + compensation on partial failure → oversell
+        impossible across serverless instances; seeded from catalog on demand
+      • `app_state` KV (new) — all admin/JSON state (product overrides,
+        promos, zones, review moderation/submissions, stock alerts,
+        newsletter, push subs) via `src/lib/appstate.ts` `readState`/`writeState`
+      • `admin-data.ts` fully async; orders read/write delegated to `orders.ts`
+        (`listAllOrders`/`advanceOrder`) — one source of truth, dual-write
+        mirror hack in admin actions removed
+      • ~18 call sites now `await` (all affected pages already had
+        `instant = false`); `push/subscribe` route moved off fs
+      • `migrate-data.mjs` (idempotent) imported 9 orders + 2 KV keys into Neon
+      Verified 21/21 E2E against Neon: pending order → signed webhook →
+      confirmed w/ 2-entry history; stock seeded 54 rows, qty-10 attempt →
+      409 with stock unchanged; newsletter/stock-alert → app_state; customer
+      profile shows migrated order; admin dashboard counts Neon rows (13).
+      Demo mode 6/6 with .env absent (writes land in .data/). lint ✅ build ✅
+      README "Deploying (Vercel)" rewritten with env-var table.
+
+---
+
+## Env vars expected (`.env.local` — contains AUTH_SECRET, DATABASE_URL, Paystack test keys)
+
+```
+DATABASE_URL=            # Neon pooled connection string
+NEXT_PUBLIC_SITE_URL=
+AUTH_SECRET=             # `npx auth secret`
+AUTH_GOOGLE_ID / AUTH_GOOGLE_SECRET=
+PAYSTACK_SECRET_KEY= / NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY=
+BREVO_API_KEY=
+R2_ACCOUNT_ID= / R2_ACCESS_KEY= / R2_SECRET_KEY= / R2_BUCKET= / R2_PUBLIC_URL=
+NEXT_PUBLIC_VAPID_PUBLIC_KEY= / VAPID_PRIVATE_KEY=
+```
+
+**Rule:** every integration must degrade gracefully when its env var is missing
+(demo/seed mode) — the app must build and run with an empty `.env`.
+
+## Verification commands
+
+```powershell
+npm run lint
+npm run build
+npm run dev        # then check /, /shop, /product/noir-oud, /quiz, /admin
+```
+
+## Stage status summary (for the client)
+
+1. Design system + app shell + PWA → **complete** ✅ (manifest, sw.js, icons,
+   install banner, offline page, splash, home foundation; lint + build pass)
+2. Home feed + Shop → **complete** ✅ (ProductCard, search lib, 10 home carousels,
+   /shop with filters+sort+infinite scroll, /discovery, /gift-finder)
+3. Product detail + My Scent List + quiz → **complete** ✅ (PDP w/ gallery/pyramid/meters,
+   shared-layout carousels, scent list, 4-step quiz)
+4. Cart + checkout + tracking → **complete** ✅ (CartSheet, 4-step checkout w/ Paystack
+   demo+live paths, orders API w/ oversell protection, email lib, order status timeline,
+   /track, stock alerts; lint + build pass, API smoke-tested)
+5. Admin + auth + README → **complete** ✅ (DB schema + null fallback, Auth.js v5
+   credentials+Google w/ admin gate, 8 admin pages, content pages, sitemap/robots,
+   uploads/push endpoints, README, a11y pass; lint + build pass, smoke-tested.
+   Env-gated integrations still need real keys: DATABASE_URL, Paystack, Brevo,
+   R2, VAPID, Google OAuth. Featured collections + abandoned bags deferred)
